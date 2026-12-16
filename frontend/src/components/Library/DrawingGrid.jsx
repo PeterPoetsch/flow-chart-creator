@@ -1,0 +1,18 @@
+import DrawingCard from './DrawingCard.jsx';
+
+export default function DrawingGrid({ drawings, onOpen, onRename, onDuplicate, onDelete }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5">
+      {drawings.map((d) => (
+        <DrawingCard
+          key={d.id}
+          drawing={d}
+          onOpen={() => onOpen(d)}
+          onRename={() => onRename(d)}
+          onDuplicate={() => onDuplicate(d)}
+          onDelete={() => onDelete(d)}
+        />
+      ))}
+    </div>
+  );
+}

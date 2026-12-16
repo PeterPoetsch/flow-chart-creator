@@ -1,0 +1,315 @@
+/* ---------------------------------------------------------------- canvas */
+.flow-canvas .react-flow {
+  --xy-background-color: var(--canvas);
+  --xy-node-border-radius: 12px;
+  --xy-edge-stroke: var(--edge-color);
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-connectionline-stroke: var(--primary);
+  --xy-selection-background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+  --xy-selection-border: 1px dashed var(--primary);
+  --xy-minimap-background-color: var(--surface);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--canvas) 70%, transparent);
+  --xy-minimap-node-background-color: var(--border-strong);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-2);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-handle-background-color: var(--surface);
+  --xy-handle-border-color: var(--edge-color);
+  background: var(--canvas);
+}
+
+.flow-canvas .react-flow__minimap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+
+.flow-canvas .react-flow__controls {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+
+.flow-canvas .react-flow__controls-button {
+  border-bottom: 1px solid var(--border);
+}
+
+.flow-canvas .react-flow__node {
+  /* Our node components draw their own outline and shadow. */
+  border: none;
+  box-shadow: none;
+}
+
+/* Our nodes have no React Flow default chrome */
+.react-flow__node-start,
+.react-flow__node-step,
+.react-flow__node-decision,
+.react-flow__node-end {
+  padding: 0;
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------- nodes */
+.fs-node {
+  --accent: var(--accent-blue);
+  --accent-soft: var(--accent-blue-soft);
+  position: relative;
+  color: var(--node-text);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.fs-node[data-accent='green'] { --accent: var(--accent-green); --accent-soft: var(--accent-green-soft); }
+.fs-node[data-accent='blue'] { --accent: var(--accent-blue); --accent-soft: var(--accent-blue-soft); }
+.fs-node[data-accent='slate'] { --accent: var(--accent-slate); --accent-soft: var(--accent-slate-soft); }
+.fs-node[data-accent='amber'] { --accent: var(--accent-amber); --accent-soft: var(--accent-amber-soft); }
+.fs-node[data-accent='red'] { --accent: var(--accent-red); --accent-soft: var(--accent-red-soft); }
+.fs-node[data-accent='violet'] { --accent: var(--accent-violet); --accent-soft: var(--accent-violet-soft); }
+.fs-node[data-accent='teal'] { --accent: var(--accent-teal); --accent-soft: var(--accent-teal-soft); }
+.fs-node[data-accent='pink'] { --accent: var(--accent-pink); --accent-soft: var(--accent-pink-soft); }
+
+.fs-node__body {
+  background: var(--node-bg);
+  border: 1.5px solid var(--node-border);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06);
+  transition: box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.fs-node__label {
+  font-weight: 600;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.fs-node__label--empty {
+  color: var(--node-muted);
+  font-style: italic;
+  font-weight: 500;
+}
+
+.fs-node__description {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--node-muted);
+  word-break: break-word;
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Start / End: pill */
+.fs-node--pill .fs-node__body {
+  min-width: 150px;
+  max-width: 240px;
+  min-height: 52px;
+  padding: 8px 22px 8px 16px;
+  border-radius: 999px;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fs-node__icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--node-bg);
+  display: grid;
+  place-items: center;
+}
+
+/* Step: card with accent stripe */
+.fs-node--step .fs-node__body {
+  width: 200px;
+  min-height: 64px;
+  padding: 10px 14px 10px 16px;
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+}
+
+.fs-node--step .fs-node__body::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--accent);
+}
+
+/* Decision: diamond drawn in SVG behind the text */
+.fs-node--decision {
+  width: 184px;
+  height: 120px;
+}
+
+.fs-node--decision .fs-node__diamond {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.fs-node--decision .fs-node__diamond polygon {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  stroke-linejoin: round;
+  transition: filter 120ms ease;
+}
+
+.fs-node--decision .fs-node__content {
+  position: absolute;
+  inset: 22px 34px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+}
+
+.fs-node--decision .fs-node__description {
+  -webkit-line-clamp: 2;
+  font-size: 11px;
+}
+
+/* Selection */
+.react-flow__node.selected .fs-node--pill .fs-node__body,
+.react-flow__node.selected .fs-node--step .fs-node__body {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 28%, transparent), 0 6px 16px -6px rgb(16 24 40 / 0.25);
+}
+
+.react-flow__node.selected .fs-node--decision .fs-node__diamond polygon {
+  stroke: var(--primary);
+  stroke-width: 2.5px;
+  filter: drop-shadow(0 4px 8px rgb(16 24 40 / 0.18));
+}
+
+/* Handles */
+.fs-handle.react-flow__handle {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--edge-color);
+  background: var(--node-bg);
+  transition: transform 100ms ease, border-color 100ms ease, background 100ms ease;
+}
+
+.fs-handle.react-flow__handle:hover,
+.fs-handle.react-flow__handle.connectingto {
+  border-color: var(--primary);
+  background: var(--primary);
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.fs-handle.react-flow__handle-right:hover,
+.fs-handle.react-flow__handle-right.connectingto {
+  transform: translate(50%, -50%) scale(1.25);
+}
+
+.fs-handle.react-flow__handle-bottom:hover,
+.fs-handle.react-flow__handle-bottom.connectingto {
+  transform: translate(-50%, 50%) scale(1.25);
+}
+
+.fs-handle--yes.react-flow__handle { border-color: var(--accent-green); }
+.fs-handle--no.react-flow__handle { border-color: var(--accent-red); }
+
+.fs-handle-tag {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.fs-handle-tag--yes {
+  right: -8px;
+  top: calc(50% - 22px);
+  color: var(--accent-green);
+  background: var(--accent-green-soft);
+}
+
+.fs-handle-tag--no {
+  left: calc(50% + 10px);
+  bottom: -10px;
+  color: var(--accent-red);
+  background: var(--accent-red-soft);
+}
+
+/* ---------------------------------------------------------------- edges */
+.react-flow__edge .fs-edge-path {
+  stroke: var(--edge-color);
+  stroke-width: 1.75px;
+  transition: stroke 100ms ease;
+}
+
+.react-flow__edge:hover .fs-edge-path {
+  stroke: var(--edge-hover);
+  stroke-width: 2.25px;
+}
+
+.react-flow__edge.selected .fs-edge-path {
+  stroke: var(--primary);
+  stroke-width: 2.5px;
+}
+
+.fs-edge-label {
+  position: absolute;
+  pointer-events: all;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--node-text);
+  background: var(--edge-label-bg);
+  border: 1px solid var(--node-border);
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.fs-edge-label--yes { color: var(--accent-green); border-color: color-mix(in srgb, var(--accent-green) 45%, transparent); }
+.fs-edge-label--no { color: var(--accent-red); border-color: color-mix(in srgb, var(--accent-red) 45%, transparent); }
+
+.fs-edge-label--selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+/* ---------------------------------------------------------------- export mode */
+/* While exporting, the flow uses the light palette and hides editor-only affordances. */
+.is-exporting .react-flow__handle {
+  opacity: 0;
+}
+
+/* Capture the final state, not a selection outline that is still fading out. */
+.is-exporting *,
+.is-exporting *::before,
+.is-exporting *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+.export-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+}
