@@ -16,6 +16,7 @@
     "test:smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.2.5"
+    "concurrently": "^9.2.5",
+    "playwright": "^1.63.0"
   }
 }

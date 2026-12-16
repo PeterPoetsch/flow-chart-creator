@@ -1,8 +1,12 @@
+/** Letters that Unicode normalization does not decompose into ASCII. */
+const TRANSLITERATE = { ß: 'ss', ẞ: 'SS', æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE', ø: 'o', Ø: 'O', ł: 'l', Ł: 'L', đ: 'd', Đ: 'D', þ: 'th' };
+
 /**
  * Turns a drawing name into a filename that is safe on Windows, macOS and Linux.
  */
 export function safeFilename(name, extension) {
   const base = String(name ?? '')
+    .replace(/[ßẞæÆœŒøØłŁđĐþ]/g, (c) => TRANSLITERATE[c])
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '') // strip accents
     .replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ') // characters forbidden on common filesystems

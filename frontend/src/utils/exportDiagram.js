@@ -95,10 +95,11 @@ export async function exportDiagram({ format, viewportElement, bounds, name }) {
   let dataUrl;
   try {
     if (format === 'png') {
-      dataUrl = await toPng(viewportElement, {
-        ...options,
-        pixelRatio: safePixelRatio(frame.width, frame.height),
-      });
+      const pngOptions = { ...options, pixelRatio: safePixelRatio(frame.width, frame.height) };
+      // Safari sometimes paints the foreignObject before its content is decoded, producing a
+      // blank first image; rendering twice is the documented html-to-image workaround.
+      if (isWebKit()) await toPng(viewportElement, pngOptions);
+      dataUrl = await toPng(viewportElement, pngOptions);
     } else {
       dataUrl = await toSvg(viewportElement, options);
     }
@@ -106,6 +107,11 @@ export async function exportDiagram({ format, viewportElement, bounds, name }) {
     restoreStyles();
   }
   download(dataUrl, safeFilename(name, format));
+}
+
+function isWebKit() {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  return /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
 }
 
 function download(dataUrl, filename) {

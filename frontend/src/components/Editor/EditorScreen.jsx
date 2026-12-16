@@ -7,6 +7,7 @@ import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts.js';
 import { trackPendingSave } from '../../hooks/pendingSave.js';
 import { useEditorStore } from '../../store/editorStore.js';
 import { exportDiagram } from '../../utils/exportDiagram.js';
+import { clearBackup, readBackup } from '../../utils/localBackup.js';
 import { NODE_SIZE } from '../../utils/nodeCatalog.js';
 import FlowCanvas from '../Canvas/FlowCanvas.jsx';
 import NodePalette from '../Canvas/NodePalette.jsx';
@@ -26,7 +27,13 @@ export default function EditorScreen({ drawingId, theme, onToggleTheme }) {
       (drawing) => {
         if (cancelled) return;
         useEditorStore.getState().load(drawing);
-        setState({ status: 'ready', fitOnLoad: shouldFitOnLoad(drawing), viewport: drawing.viewport });
+        setState({
+          status: 'ready',
+          fitOnLoad: shouldFitOnLoad(drawing),
+          viewport: drawing.viewport,
+          backup: readBackup(drawing.id, drawing.updatedAt),
+          drawing,
+        });
       },
       (error) => !cancelled && setState({ status: 'error', error }),
     );
@@ -61,6 +68,8 @@ export default function EditorScreen({ drawingId, theme, onToggleTheme }) {
         onToggleTheme={onToggleTheme}
         initialViewport={state.viewport}
         fitOnLoad={state.fitOnLoad}
+        backup={state.backup}
+        drawing={state.drawing}
       />
     </ReactFlowProvider>
   );
@@ -76,12 +85,13 @@ function nextFrame() {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad }) {
+function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, backup, drawing }) {
   const { flush, retry } = useAutosave();
   const { screenToFlowPosition, getNodesBounds, setCenter, getInternalNode } = useReactFlow();
   const canvasRef = useRef(null);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [pendingBackup, setPendingBackup] = useState(backup);
   const name = useEditorStore((s) => s.name);
 
   useKeyboardShortcuts({ enabled: !exporting });
@@ -91,7 +101,7 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad }) {
   }, [name]);
 
   // Save immediately when leaving the editor (back button, browser navigation).
-  useEffect(() => () => void trackPendingSave(flush()), [flush]);
+  useEffect(() => () => void trackPendingSave(flush().catch(() => undefined)), [flush]);
 
   const goBack = useCallback(() => navigate('/'), []);
 
@@ -175,6 +185,18 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad }) {
     [flush, getNodesBounds],
   );
 
+  const restoreBackup = useCallback(() => {
+    const store = useEditorStore.getState();
+    store.load({ ...drawing, ...pendingBackup.payload });
+    store.setName(pendingBackup.payload.name); // marks the restored state dirty so it is saved
+    setPendingBackup(null);
+  }, [drawing, pendingBackup]);
+
+  const discardBackup = useCallback(() => {
+    clearBackup(drawing.id);
+    setPendingBackup(null);
+  }, [drawing]);
+
   return (
     <div className="flex h-full flex-col bg-app">
       <TopBar
@@ -199,6 +221,23 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad }) {
               <span className="flex items-center gap-2 text-sm text-muted">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary border-t-transparent" /> Exporting…
               </span>
+            </div>
+          ) : null}
+          {pendingBackup ? (
+            <div
+              role="alert"
+              className="absolute top-3 left-1/2 z-10 flex w-max max-w-[92%] -translate-x-1/2 items-center gap-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-ink shadow-pop"
+            >
+              <Icon name="warning" className="text-warning" />
+              <span className="min-w-0">
+                Unsaved changes from {new Date(pendingBackup.savedAt).toLocaleString()} were kept in this browser.
+              </span>
+              <button type="button" className="btn btn-primary h-7" onClick={restoreBackup}>
+                Restore
+              </button>
+              <button type="button" className="btn h-7" onClick={discardBackup}>
+                Discard
+              </button>
             </div>
           ) : null}
           {notice ? (

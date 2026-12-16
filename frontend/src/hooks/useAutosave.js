@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { drawingsApi } from '../api/drawings.js';
 import { useEditorStore } from '../store/editorStore.js';
+import { clearBackup, saveBackup } from '../utils/localBackup.js';
 import { toDrawingPayload } from '../utils/serialize.js';
 
 export const AUTOSAVE_DELAY_MS = 800;
@@ -31,14 +32,18 @@ export function useAutosave() {
     const revision = state.revision;
     const drawingId = state.drawingId;
     state.markSaving();
-    const run = drawingsApi.save(drawingId, currentPayload());
+    const payload = currentPayload();
+    const run = drawingsApi.save(drawingId, payload);
     inFlight.current = run;
     try {
       const saved = await run;
+      if (useEditorStore.getState().revision === revision) clearBackup(drawingId);
       if (useEditorStore.getState().drawingId === drawingId) {
         useEditorStore.getState().markSaved(revision, saved);
       }
     } catch (error) {
+      // Keep the latest local state in the browser until a save succeeds.
+      saveBackup(drawingId, useEditorStore.getState().drawingId === drawingId ? currentPayload() : payload);
       if (useEditorStore.getState().drawingId === drawingId) {
         useEditorStore.getState().markSaveError(error);
       }
@@ -93,6 +98,7 @@ export function useAutosave() {
       if (!s.drawingId) return;
       const dirty = s.revision > s.savedRevision || s.viewportDirty;
       if (!dirty) return;
+      if (s.revision > s.savedRevision) saveBackup(s.drawingId, currentPayload());
       drawingsApi.save(s.drawingId, currentPayload(), { keepalive: true }).catch(() => undefined);
       // Only warn when the last save failed; otherwise the keepalive request covers it.
       if (s.saveStatus === 'error') {
