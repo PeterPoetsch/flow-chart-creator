@@ -27,6 +27,8 @@ npm run build
 npm start          # http://127.0.0.1:3000 serves the app and the API
 ```
 
+Deploying to Hostinger (Node.js web app or VPS): see [DEPLOY.md](DEPLOY.md).
+
 ### Configuration (environment variables for the backend)
 
 | Variable      | Default                  | Purpose                                         |
@@ -36,6 +38,11 @@ npm start          # http://127.0.0.1:3000 serves the app and the API
 | `DATA_DIR`    | `<repo>/data`            | Where drawings are stored                       |
 | `CORS_ORIGIN` | `http://localhost:5173`  | The only origin allowed by CORS                 |
 | `STATIC_DIR`  | `<repo>/frontend/dist`   | Built frontend served at `/` (if it exists)     |
+| `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` | *(off)* | Password-protect UI and API (use in production) |
+| `TRUST_PROXY` | `1`                      | Reverse proxies in front of the app             |
+
+Settings can also be put in a `.env` file in the repository root (see `.env.example`).
+`GET /api/health` returns `{"status":"ok"}` without a login.
 
 ## Tests
 
