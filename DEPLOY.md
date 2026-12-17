@@ -38,8 +38,9 @@ set by the panel or shell take precedence. Never commit `.env`.
    - **Framework preset:** Other (or Express)
    - **Node version:** 22.x (24.x also works)
    - **Package manager:** npm
-   - **Build command:** `npm run build`
-   - **Output directory:** leave empty (repository root)
+   - **Build command:** `npm run build`, or **None** if the panel offers no choice: `npm install`
+     runs the build anyway (`postinstall` script)
+   - **Output directory:** leave empty (repository root), never `dist`
    - **Entry file:** `server.js`
 4. **Environment variables:** add `BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD`, `DATA_DIR` and an empty
    `CORS_ORIGIN` (see the table). Do **not** set `NODE_ENV=production` for the build: the build
