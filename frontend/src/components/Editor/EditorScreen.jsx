@@ -7,6 +7,9 @@ import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts.js';
 import { trackPendingSave } from '../../hooks/pendingSave.js';
 import { useEditorStore } from '../../store/editorStore.js';
 import { exportDiagram } from '../../utils/exportDiagram.js';
+import { safeFilename } from '../../utils/filename.js';
+import { downloadJson } from '../../utils/importDiagram.js';
+import { toDrawingPayload } from '../../utils/serialize.js';
 import { clearBackup, readBackup } from '../../utils/localBackup.js';
 import { NODE_SIZE } from '../../utils/nodeCatalog.js';
 import FlowCanvas from '../Canvas/FlowCanvas.jsx';
@@ -162,6 +165,11 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, bac
       const store = useEditorStore.getState();
       if (store.nodes.length === 0) return;
       setNotice(null);
+      if (format === 'json') {
+        const payload = toDrawingPayload(store);
+        downloadJson(payload, safeFilename(payload.name, 'json'));
+        return;
+      }
       setExporting(true);
       store.setExporting(true);
       try {

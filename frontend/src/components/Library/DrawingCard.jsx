@@ -13,7 +13,7 @@ export function formatEdited(iso) {
   return `Edited ${dateFormat.format(date)}`;
 }
 
-export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, onDelete, onChangeOwner }) {
+export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, onExportJson, onDelete, onChangeOwner }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-panel transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop">
       <button
@@ -65,6 +65,9 @@ export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, on
               </MenuButton>
               <MenuButton icon="copy" onClick={() => (close(), onDuplicate())}>
                 Duplicate
+              </MenuButton>
+              <MenuButton icon="download" onClick={() => (close(), onExportJson())}>
+                Export JSON
               </MenuButton>
               {onChangeOwner ? (
                 <MenuButton icon="open" onClick={() => (close(), onChangeOwner())}>

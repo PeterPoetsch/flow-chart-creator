@@ -14,7 +14,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -169,12 +169,47 @@ try {
   assert.equal(await page.getByLabel('Drawing name').inputValue(), 'Smoke test journey');
   step('drawing survived a page refresh');
 
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export' }).click();
+  await page.getByRole('menuitem', { name: /JSON file/ }).click();
+  const download = await downloadPromise;
+  assert.equal(download.suggestedFilename(), 'smoke-test-journey.json');
+  const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+  assert.equal(exported.format, 'flowsketch');
+  assert.equal(exported.nodes.length, 3);
+  assert.equal(exported.edges.length, 2);
+  step('editor exports the drawing as JSON');
+
   await page.getByRole('button', { name: 'Back to library' }).click();
   const card = page.locator('article', { hasText: 'Smoke test journey' });
   await card.waitFor();
   assert.match(await card.innerText(), /3 nodes/);
   assert.equal(await card.locator('svg polygon').count(), 1, 'preview shows the decision diamond');
   step('library card shows name, node count and preview');
+
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('JSON', { exact: true }).fill(JSON.stringify({ ...exported, name: 'Re-imported journey' }));
+  await page.getByText('3 nodes, 2 connections').waitFor();
+  await page.getByRole('button', { name: 'Import as new drawing' }).click();
+  await page.locator('.react-flow__node').first().waitFor();
+  assert.equal(await page.locator('.react-flow__node').count(), 3);
+  assert.equal(await page.locator('.react-flow__edge').count(), 2);
+  assert.equal(await page.getByLabel('Drawing name').inputValue(), 'Re-imported journey');
+  step('JSON export imports back as a new drawing');
+
+  await page.getByRole('button', { name: 'Back to library' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('tab', { name: 'Mermaid' }).click();
+  await page
+    .getByLabel('Mermaid flowchart')
+    .fill('flowchart LR\n  A([Visit]) --> B{Buy?}\n  B -->|Yes| C([Order])\n  B -->|No| D[Newsletter] --> A2([Bye])');
+  await page.getByText('5 nodes, 4 connections').waitFor();
+  await page.getByRole('button', { name: 'Import as new drawing' }).click();
+  await page.locator('.react-flow__node').first().waitFor();
+  assert.equal(await page.locator('.react-flow__node').count(), 5);
+  await page.locator('.fs-edge-label', { hasText: 'Yes' }).waitFor();
+  step('Mermaid flowchart imports with automatic layout');
+  await page.getByRole('button', { name: 'Back to library' }).click();
 
   await page.getByRole('button', { name: 'Account' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();

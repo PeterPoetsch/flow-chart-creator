@@ -71,6 +71,23 @@ Accounts live in `DATA_DIR/auth/users.json`. Back it up together with the drawin
 development, sign in at `http://localhost:5173` (passkeys work on `localhost` without HTTPS).
 The admin UI is at `http://localhost:5173/admin/`; there only the admin API asks for the password.
 
+### Import and export
+
+- **Export JSON:** in the editor choose *Export → JSON file*, or *Export JSON* in a card's menu
+  in the library. The file contains everything (nodes, positions, colors, connections) and can
+  be imported again as a new drawing.
+- **Import** (library → *Import*) creates a new drawing from:
+  - **JSON:** a FlowSketch export, or the simpler format an AI writes (nodes without
+    positions, edges as `from`/`to`). Missing positions are laid out automatically.
+  - **Mermaid:** a `flowchart` / `graph` (also inside a Markdown ```` ```mermaid ```` block).
+    `{…}` becomes a Decision, `([…])` / `((…))` a Start or End, anything else a Step. Labels on
+    a Decision's arrows decide Yes/No. Styling, classes and subgraph frames are ignored.
+  - **From an image:** copy or download a Markdown prompt. Give it to an AI assistant that can
+    read images, together with a photo or screenshot of a diagram, then paste the JSON it
+    returns on the JSON tab.
+- The import repairs what it can (unknown types become Steps, arrows into a Start make it a
+  Step, too many Decision exits, broken references) and lists every change before importing.
+
 ## Tests
 
 ```bash

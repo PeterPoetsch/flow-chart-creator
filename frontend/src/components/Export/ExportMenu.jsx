@@ -30,6 +30,11 @@ export default function ExportMenu({ onExport, disabled }) {
             <span>PNG image</span>
             <span className="text-xs text-muted">2× raster</span>
           </button>
+          <div className="my-1 h-px bg-line" />
+          <button type="button" role="menuitem" className="menu-item" onClick={() => (close(), onExport('json'))}>
+            <span>JSON file</span>
+            <span className="text-xs text-muted">Re-importable</span>
+          </button>
         </>
       )}
     </Dropdown>

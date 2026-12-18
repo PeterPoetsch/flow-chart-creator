@@ -9,7 +9,10 @@ import ConfirmDialog from '../common/ConfirmDialog.jsx';
 import Dropdown from '../common/Dropdown.jsx';
 import Icon from '../common/Icon.jsx';
 import PromptDialog from '../common/PromptDialog.jsx';
+import { downloadJson } from '../../utils/importDiagram.js';
+import { safeFilename } from '../../utils/filename.js';
 import DrawingGrid from './DrawingGrid.jsx';
+import ImportDialog from './ImportDialog.jsx';
 import EmptyLibrary from './EmptyLibrary.jsx';
 
 export default function LibraryScreen({ theme, onToggleTheme, account, onSignOut }) {
@@ -20,6 +23,8 @@ export default function LibraryScreen({ theme, onToggleTheme, account, onSignOut
   const [renaming, setRenaming] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [transferring, setTransferring] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
 
@@ -57,6 +62,33 @@ export default function LibraryScreen({ theme, onToggleTheme, account, onSignOut
     } catch (e) {
       setActionError(e.message);
       setCreating(false);
+    }
+  };
+
+  /** Creates the drawing, then stores the imported content; removes it again if that fails. */
+  const importDrawing = async ({ name, description, viewport, nodes, edges }) => {
+    setBusy(true);
+    setImportError(null);
+    let created = null;
+    try {
+      created = await drawingsApi.create({ name });
+      await drawingsApi.save(created.id, { name, description, viewport, nodes, edges });
+      setImporting(false);
+      navigate(`/d/${created.id}`);
+    } catch (e) {
+      if (created) await drawingsApi.remove(created.id).catch(() => undefined);
+      setImportError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const exportJson = async (d) => {
+    try {
+      const drawing = await drawingsApi.get(d.id);
+      downloadJson(drawing, safeFilename(drawing.name, 'json'));
+    } catch (e) {
+      setActionError(e.message);
     }
   };
 
@@ -138,6 +170,16 @@ export default function LibraryScreen({ theme, onToggleTheme, account, onSignOut
           <button type="button" className="btn btn-ghost btn-icon" onClick={onToggleTheme} title="Toggle theme" aria-label="Toggle theme">
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setImportError(null);
+              setImporting(true);
+            }}
+          >
+            <Icon name="upload" /> Import
+          </button>
           <button type="button" className="btn btn-primary" onClick={create} disabled={creating}>
             <Icon name="plus" /> New drawing
           </button>
@@ -185,6 +227,7 @@ export default function LibraryScreen({ theme, onToggleTheme, account, onSignOut
                 onOpen={(d) => navigate(`/d/${d.id}`)}
                 onRename={(d) => setRenaming(d)}
                 onDuplicate={duplicate}
+                onExportJson={exportJson}
                 onDelete={(d) => setDeleting(d)}
                 onChangeOwner={IS_ADMIN ? (d) => setTransferring(d) : undefined}
               />
@@ -202,6 +245,9 @@ export default function LibraryScreen({ theme, onToggleTheme, account, onSignOut
           onSubmit={rename}
           onCancel={() => setRenaming(null)}
         />
+      ) : null}
+      {importing ? (
+        <ImportDialog busy={busy} error={importError} onImport={importDrawing} onCancel={() => setImporting(false)} />
       ) : null}
       {transferring ? (
         <OwnerDialog drawing={transferring} busy={busy} onSubmit={transfer} onCancel={() => setTransferring(null)} />

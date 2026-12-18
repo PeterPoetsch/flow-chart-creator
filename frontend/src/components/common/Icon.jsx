@@ -17,6 +17,7 @@ const PATHS = {
   ),
   moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   download: <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14" />,
+  upload: <path d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 19.5h14" />,
   plus: <path d="M12 5v14M5 12h14" />,
   search: (
     <>
