@@ -42,6 +42,8 @@ export interface DrawingEdge {
 /** The full, editable drawing as stored in `data/drawings/{id}.json`. */
 export interface Drawing {
   id: string;
+  /** Account that owns the drawing. `null` (or missing in old files): only the admin sees it. */
+  ownerId?: string | null;
   name: string;
   description: string;
   version: number;
@@ -62,6 +64,7 @@ export interface DrawingPreview {
 /** Entry in `data/index.json`, returned by `GET /api/drawings`. */
 export interface DrawingSummary {
   id: string;
+  ownerId: string | null;
   name: string;
   description: string;
   createdAt: string;
@@ -73,3 +76,6 @@ export interface DrawingSummary {
 
 /** Client-editable part of a drawing. Server-owned fields are never taken from the client. */
 export type EditableDrawing = Pick<Drawing, 'name' | 'description' | 'viewport' | 'nodes' | 'edges'>;
+
+/** Who is making a request: a signed-in account, or the admin (who can see every drawing). */
+export type Actor = { kind: 'user'; userId: string } | { kind: 'admin' };

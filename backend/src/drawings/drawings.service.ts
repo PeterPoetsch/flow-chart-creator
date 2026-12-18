@@ -1,9 +1,10 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DrawingStorageService } from './drawing-storage.service.js';
 import type { CreateDrawingDto } from './dto/create-drawing.dto.js';
 import type { PatchDrawingDto, UpdateDrawingDto } from './dto/update-drawing.dto.js';
 import {
   DRAWING_FILE_VERSION,
+  type Actor,
   type Drawing,
   type DrawingEdge,
   type DrawingNode,
@@ -16,18 +17,28 @@ export const DEFAULT_DRAWING_NAME = 'Untitled drawing';
 export class DrawingsService {
   constructor(private readonly storage: DrawingStorageService) {}
 
-  list(): Promise<DrawingSummary[]> {
-    return this.storage.list();
+  /** Drawings the actor may see: their own, or every drawing for the admin. */
+  async list(actor: Actor): Promise<DrawingSummary[]> {
+    const all = await this.storage.list();
+    return actor.kind === 'admin' ? all : all.filter((s) => (s.ownerId ?? null) === actor.userId);
   }
 
-  get(id: string): Promise<Drawing> {
-    return this.storage.read(this.storage.assertValidId(id));
+  /** Reads a drawing; someone else's drawing answers 404 so ids of other accounts stay hidden. */
+  async get(actor: Actor, id: string): Promise<Drawing> {
+    const safeId = this.storage.assertValidId(id);
+    const drawing = await this.storage.read(safeId);
+    if (actor.kind !== 'admin' && (drawing.ownerId ?? null) !== actor.userId) {
+      throw new NotFoundException(`Drawing ${safeId} not found`);
+    }
+    return drawing;
   }
 
-  async create(dto: CreateDrawingDto = {}): Promise<Drawing> {
+  /** New drawings belong to the user who creates them; the admin's own drawings have no owner. */
+  async create(actor: Actor, dto: CreateDrawingDto = {}): Promise<Drawing> {
     const now = new Date().toISOString();
     const drawing: Drawing = {
       id: this.storage.newId(),
+      ownerId: actor.kind === 'user' ? actor.userId : null,
       name: dto.name?.trim() || DEFAULT_DRAWING_NAME,
       description: dto.description ?? '',
       version: DRAWING_FILE_VERSION,
@@ -40,14 +51,15 @@ export class DrawingsService {
     return this.storage.write(drawing);
   }
 
-  async update(id: string, dto: UpdateDrawingDto): Promise<Drawing> {
-    const existing = await this.get(id);
+  async update(actor: Actor, id: string, dto: UpdateDrawingDto): Promise<Drawing> {
+    const existing = await this.get(actor, id);
     const nodes = dto.nodes.map(cleanNode);
     const edges = dto.edges.map(cleanEdge);
     assertIntegrity(nodes, edges);
 
     const drawing: Drawing = {
       id: existing.id,
+      ownerId: existing.ownerId ?? null,
       name: dto.name.trim() || existing.name,
       description: dto.description ?? existing.description ?? '',
       version: DRAWING_FILE_VERSION,
@@ -60,8 +72,8 @@ export class DrawingsService {
     return this.storage.write(drawing);
   }
 
-  async patch(id: string, dto: PatchDrawingDto): Promise<Drawing> {
-    const existing = await this.get(id);
+  async patch(actor: Actor, id: string, dto: PatchDrawingDto): Promise<Drawing> {
+    const existing = await this.get(actor, id);
     return this.storage.write({
       ...existing,
       name: dto.name?.trim() || existing.name,
@@ -70,12 +82,14 @@ export class DrawingsService {
     });
   }
 
-  async duplicate(id: string): Promise<Drawing> {
-    const source = await this.get(id);
+  /** The copy belongs to the same account as the original. */
+  async duplicate(actor: Actor, id: string): Promise<Drawing> {
+    const source = await this.get(actor, id);
     const now = new Date().toISOString();
     return this.storage.write({
       ...source,
       id: this.storage.newId(),
+      ownerId: source.ownerId ?? null,
       name: `${source.name} Copy`.slice(0, 200),
       version: DRAWING_FILE_VERSION,
       createdAt: now,
@@ -83,8 +97,15 @@ export class DrawingsService {
     });
   }
 
-  delete(id: string): Promise<void> {
-    return this.storage.delete(this.storage.assertValidId(id));
+  async delete(actor: Actor, id: string): Promise<void> {
+    const drawing = await this.get(actor, id);
+    await this.storage.delete(drawing.id);
+  }
+
+  /** Admin only: hands a drawing to another account (`null`: admin only). */
+  async transfer(id: string, ownerId: string | null): Promise<Drawing> {
+    const existing = await this.get({ kind: 'admin' }, id);
+    return this.storage.write({ ...existing, ownerId, updatedAt: nextTimestamp(existing.updatedAt) });
   }
 }
 

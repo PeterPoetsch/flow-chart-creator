@@ -10,16 +10,18 @@ drawings as JSON files. Hostinger offers two ways to run it:
 | Control | Hostinger manages Node and the proxy | Full control (PM2, Nginx, HTTPS) |
 | Data | Must be stored outside the app folder (see below) | `/home/flowsketch/data` |
 
-> **Set a password.** FlowSketch v1 has no user accounts. Without `BASIC_AUTH_USER` and
-> `BASIC_AUTH_PASSWORD`, anyone who finds the URL can view, change or delete every drawing.
-> With them set, the browser asks for the login once; `/api/health` stays open for monitoring.
+> **Accounts.** People sign in with passkeys; the admin invites them from `/admin/` (see the
+> README). Set `APP_ORIGIN` to the exact public URL (`https://…`): passkeys only work on that
+> domain, and they need HTTPS (except on `localhost`). Set `ADMIN_USER` and `ADMIN_PASSWORD`, or
+> nobody can be invited. `/api/health` stays open for monitoring.
 
 ## Environment variables
 
 | Variable | Production value | Notes |
 |---|---|---|
-| `BASIC_AUTH_USER` | e.g. `team` | Set both or neither |
-| `BASIC_AUTH_PASSWORD` | a long random password | |
+| `APP_ORIGIN` | `https://flowsketch.example.com` | Exact public URL; passkeys are bound to this domain |
+| `ADMIN_USER` | e.g. `admin` | Login for `/admin/`; set both or neither |
+| `ADMIN_PASSWORD` | a long random password | (`BASIC_AUTH_*` from older setups still work here) |
 | `DATA_DIR` | absolute path outside the app folder | Survives redeploys |
 | `CORS_ORIGIN` | *(empty)* | Same-origin in production, CORS not needed |
 | `PORT` | set by Hostinger / `3000` on a VPS | Socket paths are supported too |
@@ -42,10 +44,11 @@ set by the panel or shell take precedence. Never commit `.env`.
      runs the build anyway (`postinstall` script)
    - **Output directory:** leave empty (repository root), never `dist`
    - **Entry file:** `server.js`
-4. **Environment variables:** add `BASIC_AUTH_USER`, `BASIC_AUTH_PASSWORD`, `DATA_DIR` and an empty
+4. **Environment variables:** add `APP_ORIGIN`, `ADMIN_USER`, `ADMIN_PASSWORD`, `DATA_DIR` and an empty
    `CORS_ORIGIN` (see the table). Do **not** set `NODE_ENV=production` for the build: the build
    needs the dev dependencies (Vite, TypeScript, Tailwind).
-5. Click **Deploy**, then open the site and log in.
+5. Click **Deploy**, open `https://your-domain/admin/`, log in, and invite yourself under
+   **Users** to get a passkey for the normal app.
 
 **Where to keep the data.** Redeploys may replace the app folder, so point `DATA_DIR` at a folder
 in your hosting account's home directory, e.g. `/home/u123456789/flowsketch-data` (your user id is
@@ -72,7 +75,7 @@ the panel needs `HOST=0.0.0.0`.
 
    (Or copy `deploy/setup-vps.sh` over with `scp`.) The script installs Node 22, PM2, Nginx and
    Certbot. It creates a `flowsketch` user, clones and builds the app, and writes `.env` with a
-   random password, which it prints once. It then starts the app on boot, configures the
+   random admin password, which it prints once, and `APP_ORIGIN=https://<domain>`. It then starts the app on boot, configures the
    firewall, and requests an HTTPS certificate.
 
 4. Updating later:
@@ -93,9 +96,13 @@ Files used: `deploy/ecosystem.config.cjs` (PM2), `deploy/nginx-flowsketch.conf` 
 
 ```bash
 curl https://your-domain/api/health                       # {"status":"ok"} (no login needed)
-curl -i https://your-domain/api/drawings                   # 401 when the password is set
-curl -u user:password https://your-domain/api/drawings     # [] or your drawings
+curl -i https://your-domain/api/drawings                   # 401: drawings need a signed-in user
+curl -u admin:password https://your-domain/admin/api/users # [] or your users
 ```
 
-Run a single process only. Writes are serialised inside the process, so do not use PM2
-cluster mode or several instances on the same data folder.
+Run a single process only. Writes are serialised inside the process and passkey challenges
+are kept in memory, so do not use PM2 cluster mode or several instances on the same data folder.
+
+**Upgrading an existing installation:** add `APP_ORIGIN` to `.env` (the old `BASIC_AUTH_*`
+variables now protect only `/admin/`; rename them to `ADMIN_*`). Existing drawings have no owner:
+open `/admin/`, invite the users, and give each drawing to its owner with **Change owner…**.

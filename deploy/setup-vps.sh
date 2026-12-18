@@ -33,13 +33,14 @@ if [ ! -f "$APP_DIR/.env" ]; then
 HOST=127.0.0.1
 PORT=3000
 DATA_DIR=$DATA_DIR
-BASIC_AUTH_USER=flowsketch
-BASIC_AUTH_PASSWORD=$PASSWORD
+APP_ORIGIN=https://$DOMAIN
+ADMIN_USER=admin
+ADMIN_PASSWORD=$PASSWORD
 CORS_ORIGIN=
 TRUST_PROXY=1
 ENV
   chmod 600 "$APP_DIR/.env"
-  echo "    Login: flowsketch / $PASSWORD   (stored in $APP_DIR/.env)"
+  echo "    Admin area: https://$DOMAIN/admin/  login: admin / $PASSWORD   (stored in $APP_DIR/.env)"
 fi
 
 echo "==> Build"

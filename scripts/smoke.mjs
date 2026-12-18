@@ -4,8 +4,10 @@
  *   npm run build && npm run test:smoke
  *
  * Starts the NestJS server (which serves the built frontend) with a temporary data
- * directory, then: creates a drawing → adds and connects nodes → waits for autosave →
- * reloads → checks everything persisted → checks the library card.
+ * directory, then: admin invites a user → the user creates a passkey (Chromium's virtual
+ * authenticator) → creates a drawing → adds and connects nodes → waits for autosave →
+ * reloads → checks everything persisted → signs out and in again with the passkey →
+ * a second user cannot see the drawing → the admin area shows every drawing.
  *
  * Needs a Chromium for Playwright: `npx playwright install chromium`
  * (or set PLAYWRIGHT_CHROMIUM_PATH to an existing Chromium binary).
@@ -21,7 +23,11 @@ import { chromium } from 'playwright';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = 3900 + Math.floor(Math.random() * 90);
-const baseUrl = `http://127.0.0.1:${port}`;
+// Passkeys need a domain (not an IP address) as relying party: use localhost.
+const baseUrl = `http://localhost:${port}`;
+const apiUrl = `http://127.0.0.1:${port}`;
+const admin = { username: 'smoke-admin', password: 'smoke-pass' };
+const adminAuth = 'Basic ' + Buffer.from(`${admin.username}:${admin.password}`).toString('base64');
 
 if (!existsSync(path.join(root, 'backend/dist/main.js')) || !existsSync(path.join(root, 'frontend/dist/index.html'))) {
   console.error('Build first: npm run build');
@@ -31,7 +37,17 @@ if (!existsSync(path.join(root, 'backend/dist/main.js')) || !existsSync(path.joi
 const dataDir = await mkdtemp(path.join(os.tmpdir(), 'flowsketch-smoke-'));
 const server = spawn(process.execPath, ['backend/dist/main.js'], {
   cwd: root,
-  env: { ...process.env, PORT: String(port), DATA_DIR: dataDir },
+  env: {
+    ...process.env,
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    DATA_DIR: dataDir,
+    APP_ORIGIN: baseUrl,
+    ADMIN_USER: admin.username,
+    ADMIN_PASSWORD: admin.password,
+    BASIC_AUTH_USER: '',
+    BASIC_AUTH_PASSWORD: '',
+  },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let serverLog = '';
@@ -41,7 +57,7 @@ server.stderr.on('data', (d) => (serverLog += d));
 async function waitForServer() {
   for (let i = 0; i < 100; i++) {
     try {
-      const res = await fetch(`${baseUrl}/api/drawings`);
+      const res = await fetch(`${apiUrl}/api/health`);
       if (res.ok) return;
     } catch {
       // not up yet
@@ -52,21 +68,63 @@ async function waitForServer() {
 }
 
 const step = (msg) => console.log(`  ✔ ${msg}`);
+
+/** Creates an account through the admin API and returns its invite link. */
+async function invite(email) {
+  const res = await fetch(`${apiUrl}/admin/api/users`, {
+    method: 'POST',
+    headers: { Authorization: adminAuth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  assert.equal(res.status, 201, await res.clone().text());
+  const { inviteToken } = await res.json();
+  return `${baseUrl}/#/invite/${inviteToken}`;
+}
+
+/** A browser profile with a platform authenticator that stores passkeys and always says yes. */
+async function newPasskeyContext(browser) {
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  return { context, page };
+}
 let browser;
 try {
   await waitForServer();
-  step('server started and serves the API');
+  step('server started');
+
+  const unauthenticated = await fetch(`${apiUrl}/api/drawings`);
+  assert.equal(unauthenticated.status, 401);
+  assert.equal((await fetch(`${apiUrl}/admin/api/users`)).status, 401);
+  step('drawings need a session; the admin API needs Basic Auth');
 
   browser = await chromium.launch(
     process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {},
   );
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const { page } = await newPasskeyContext(browser);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
 
   await page.goto(baseUrl);
+  await page.getByRole('button', { name: 'Sign in with passkey' }).waitFor();
+  step('signed-out visitors see the sign-in screen');
+
+  await page.goto(await invite('alice@example.com'));
+  await page.getByText('alice@example.com').waitFor();
+  await page.getByRole('button', { name: 'Create passkey' }).click();
   await page.getByText('No drawings yet').waitFor();
-  step('frontend served by NestJS; empty library shown');
+  step('invite link → passkey created → signed in; empty library shown');
 
   await page.getByRole('button', { name: 'New drawing' }).first().click();
   await page.locator('.react-flow__pane').waitFor();
@@ -117,6 +175,30 @@ try {
   assert.match(await card.innerText(), /3 nodes/);
   assert.equal(await card.locator('svg polygon').count(), 1, 'preview shows the decision diamond');
   step('library card shows name, node count and preview');
+
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+  await page.locator('article', { hasText: 'Smoke test journey' }).waitFor();
+  step('signed out and back in with the passkey');
+
+  const bob = await newPasskeyContext(browser);
+  await bob.page.goto(await invite('bob@example.com'));
+  await bob.page.getByRole('button', { name: 'Create passkey' }).click();
+  await bob.page.getByText('No drawings yet').waitFor();
+  await bob.context.close();
+  step("a second user does not see the first user's drawing");
+
+  const adminContext = await browser.newContext({ httpCredentials: admin });
+  const adminPage = await adminContext.newPage();
+  await adminPage.goto(`${baseUrl}/admin/`);
+  const adminCard = adminPage.locator('article', { hasText: 'Smoke test journey' });
+  await adminCard.waitFor();
+  assert.match(await adminCard.innerText(), /alice@example\.com/);
+  await adminPage.getByRole('link', { name: 'Users' }).click();
+  await adminPage.getByRole('cell', { name: 'bob@example.com', exact: true }).waitFor();
+  await adminContext.close();
+  step('admin area lists every drawing with its owner, and the users');
 
   assert.deepEqual(pageErrors, []);
   console.log('\nSmoke test passed.');

@@ -11,6 +11,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
+      // Admin area: the page itself is served by Vite; its API is proxied (Basic Auth prompt comes from the API).
+      '/admin/api': { target: apiTarget, changeOrigin: true },
     },
   },
   test: {

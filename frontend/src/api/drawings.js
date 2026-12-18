@@ -1,39 +1,9 @@
-/** Thin client for the FlowSketch drawings API. */
-const BASE = '/api/drawings';
+/** Thin client for the drawings API: your own drawings, or every drawing in the admin area. */
+import { IS_ADMIN, request } from './client.js';
 
-export class ApiError extends Error {
-  constructor(message, status) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-  }
-}
+export { ApiError } from './client.js';
 
-async function request(path, { method = 'GET', body, keepalive = false } = {}) {
-  let res;
-  try {
-    res = await fetch(path, {
-      method,
-      keepalive,
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new ApiError('Cannot reach the server. Check that the FlowSketch backend is running.', 0);
-  }
-  if (res.status === 204) return null;
-  const text = await res.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    // non-JSON response (e.g. proxy error page)
-  }
-  if (!res.ok) {
-    throw new ApiError(data?.message ?? `Request failed (${res.status})`, res.status);
-  }
-  return data;
-}
+const BASE = IS_ADMIN ? '/admin/api/drawings' : '/api/drawings';
 
 export const drawingsApi = {
   list: () => request(BASE),
@@ -44,4 +14,6 @@ export const drawingsApi = {
   rename: (id, name) => request(`${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: { name } }),
   duplicate: (id) => request(`${BASE}/${encodeURIComponent(id)}/duplicate`, { method: 'POST' }),
   remove: (id) => request(`${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** Admin only. `ownerId` null keeps the drawing for the admin. */
+  transfer: (id, ownerId) => request(`${BASE}/${encodeURIComponent(id)}/owner`, { method: 'POST', body: { ownerId } }),
 };

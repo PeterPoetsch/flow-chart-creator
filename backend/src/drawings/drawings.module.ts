@@ -10,6 +10,7 @@ export class DrawingsModule {
       module: DrawingsModule,
       controllers: [DrawingsController],
       providers: [{ provide: DATA_DIR, useValue: options.dataDir }, DrawingStorageService, DrawingsService],
+      exports: [DrawingsService],
     };
   }
 }

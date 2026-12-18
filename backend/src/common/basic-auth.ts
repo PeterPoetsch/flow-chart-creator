@@ -13,9 +13,9 @@ function digest(value: string): Buffer {
 }
 
 /**
- * Protects the whole app (UI and API) with HTTP Basic Auth. FlowSketch v1 has no user
- * accounts, so this is the access control for public deployments. Browsers prompt once
- * and then send the credentials with every request, including the app's API calls.
+ * HTTP Basic Auth middleware (the same protection an `.htaccess` file gives on Apache).
+ * Guards the admin area. Browsers prompt once and then send the credentials with every
+ * request below the protected path, including the admin UI's API calls.
  */
 export function basicAuth({ user, password, realm = 'FlowSketch' }: BasicAuthOptions) {
   const expected = digest(`${user}:${password}`);

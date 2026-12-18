@@ -35,14 +35,41 @@ Deploying to Hostinger (Node.js web app or VPS): see [DEPLOY.md](DEPLOY.md).
 | ------------- | ------------------------ | ----------------------------------------------- |
 | `HOST`        | `127.0.0.1`              | Interface to bind (localhost only by default)   |
 | `PORT`        | `3000`                   | HTTP port                                       |
-| `DATA_DIR`    | `<repo>/data`            | Where drawings are stored                       |
+| `DATA_DIR`    | `<repo>/data`            | Where drawings and accounts are stored          |
+| `APP_ORIGIN`  | `http://localhost:5173,http://localhost:3000` | Public URL(s) of the app; passkeys are bound to its domain |
 | `CORS_ORIGIN` | `http://localhost:5173`  | The only origin allowed by CORS                 |
 | `STATIC_DIR`  | `<repo>/frontend/dist`   | Built frontend served at `/` (if it exists)     |
-| `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` | *(off)* | Password-protect UI and API (use in production) |
+| `ADMIN_USER` / `ADMIN_PASSWORD` | *(off)* | Basic Auth login for the admin area at `/admin/` |
+| `PASSKEY_RP_ID` | host of `APP_ORIGIN` | WebAuthn relying-party id (rarely needed) |
+| `SESSION_SECRET` | random, in `DATA_DIR/auth` | Signs session cookies |
+| `SESSION_TTL_DAYS` / `INVITE_TTL_HOURS` | `30` / `168` | Lifetime of sessions and invite links |
 | `TRUST_PROXY` | `1`                      | Reverse proxies in front of the app             |
 
 Settings can also be put in a `.env` file in the repository root (see `.env.example`).
 `GET /api/health` returns `{"status":"ok"}` without a login.
+
+### Accounts and passkeys
+
+FlowSketch has no passwords and sends no email. People sign in with a **passkey**.
+
+1. The admin opens **`/admin/`** (browser login with `ADMIN_USER` / `ADMIN_PASSWORD`), goes to
+   **Users**, enters an email and clicks **Create invite link**.
+2. The admin sends the link (`/#/invite/<token>`) to the person, for example in a chat. Only a
+   hash of the token is stored. The link works once and expires after `INVITE_TTL_HOURS`.
+3. The person opens the link and creates a passkey (Touch ID, Face ID, Windows Hello, phone,
+   security key). After that they sign in at `/` with **Sign in with passkey**.
+
+Each account sees only its own drawings. The admin area shows **every** drawing with its
+owner, and can change a drawing's owner. A **new invite link** for an existing user lets them
+add a passkey on another device or recover a lost one. **Sign out everywhere** ends all of their
+sessions. Deleting a user keeps their drawings for the admin.
+
+Drawings created before accounts existed have no owner. Only the admin sees them; use
+**Change owner…** on a card to hand them over.
+
+Accounts live in `DATA_DIR/auth/users.json`. Back it up together with the drawings. In
+development, sign in at `http://localhost:5173` (passkeys work on `localhost` without HTTPS).
+The admin UI is at `http://localhost:5173/admin/`; there only the admin API asks for the password.
 
 ## Tests
 

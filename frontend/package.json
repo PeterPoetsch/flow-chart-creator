@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
     "@xyflow/react": "^13.1.0",
     "html-to-image": "^1.11.13",
     "react": "^19.3.1",

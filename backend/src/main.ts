@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
+import { DEFAULT_ORIGINS } from './auth/auth.config.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url)); // backend/dist
 const repoRoot = path.resolve(here, '..', '..');
@@ -27,20 +28,37 @@ async function bootstrap(): Promise<void> {
   const dataDir = path.resolve(process.env.DATA_DIR ?? path.join(repoRoot, 'data'));
   const staticDir = path.resolve(process.env.STATIC_DIR ?? path.join(repoRoot, 'frontend', 'dist'));
   const corsOrigin = process.env.CORS_ORIGIN ?? 'http://localhost:5173';
-  const authUser = process.env.BASIC_AUTH_USER;
-  const authPassword = process.env.BASIC_AUTH_PASSWORD;
   const logger = new Logger('FlowSketch');
-  if (Boolean(authUser) !== Boolean(authPassword)) {
-    throw new Error('Set both BASIC_AUTH_USER and BASIC_AUTH_PASSWORD, or neither.');
+
+  // Admin area credentials (BASIC_AUTH_* are the names used before user accounts existed).
+  const adminUser = process.env.ADMIN_USER || process.env.BASIC_AUTH_USER;
+  const adminPassword = process.env.ADMIN_PASSWORD || process.env.BASIC_AUTH_PASSWORD;
+  if (Boolean(adminUser) !== Boolean(adminPassword)) {
+    throw new Error('Set both ADMIN_USER and ADMIN_PASSWORD, or neither.');
+  }
+  if (!process.env.ADMIN_USER && process.env.BASIC_AUTH_USER) {
+    logger.warn('BASIC_AUTH_USER/PASSWORD now protect only the admin area: rename them to ADMIN_USER/ADMIN_PASSWORD.');
   }
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule.register({ dataDir }), {
+  const origins = (process.env.APP_ORIGIN ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  const auth = {
+    origins,
+    rpID: process.env.PASSKEY_RP_ID,
+    sessionSecret: process.env.SESSION_SECRET,
+    sessionTtlDays: process.env.SESSION_TTL_DAYS ? Number(process.env.SESSION_TTL_DAYS) : undefined,
+    inviteTtlHours: process.env.INVITE_TTL_HOURS ? Number(process.env.INVITE_TTL_HOURS) : undefined,
+  };
+
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.register({ dataDir, auth }), {
     bodyParser: false,
   });
   configureApp(app, {
     corsOrigin,
     staticDir,
-    basicAuth: authUser && authPassword ? { user: authUser, password: authPassword } : undefined,
+    admin: adminUser && adminPassword ? { user: adminUser, password: adminPassword } : undefined,
     trustProxy: Number(process.env.TRUST_PROXY ?? 1),
   });
   app.enableShutdownHooks();
@@ -52,7 +70,11 @@ async function bootstrap(): Promise<void> {
     logger.log(`Listening on ${port}`);
   }
   logger.log(`Data directory: ${dataDir}`);
-  logger.log(authUser ? 'Password protection: on' : 'Password protection: OFF (set BASIC_AUTH_USER/PASSWORD)');
+  logger.log(`Passkey origin(s): ${(origins.length ? origins : DEFAULT_ORIGINS).join(', ')}`);
+  logger.log(adminUser ? 'Admin area: /admin/ (password protected)' : 'Admin area: OFF (set ADMIN_USER/ADMIN_PASSWORD)');
+  if (!origins.length && process.env.NODE_ENV === 'production') {
+    logger.warn('APP_ORIGIN is not set: passkeys only work on localhost. Set it to your public URL.');
+  }
 }
 
 bootstrap().catch((err) => {

@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { IS_ADMIN } from '../../api/client.js';
 import { drawingsApi } from '../../api/drawings.js';
 import { navigate } from '../../hooks/useHashRoute.js';
 import { waitForPendingSave } from '../../hooks/pendingSave.js';
+import AdminBadge from '../Admin/AdminBadge.jsx';
+import OwnerDialog from '../Admin/OwnerDialog.jsx';
 import ConfirmDialog from '../common/ConfirmDialog.jsx';
+import Dropdown from '../common/Dropdown.jsx';
 import Icon from '../common/Icon.jsx';
 import PromptDialog from '../common/PromptDialog.jsx';
 import DrawingGrid from './DrawingGrid.jsx';
 import EmptyLibrary from './EmptyLibrary.jsx';
 
-export default function LibraryScreen({ theme, onToggleTheme }) {
+export default function LibraryScreen({ theme, onToggleTheme, account, onSignOut }) {
   const [drawings, setDrawings] = useState(null);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [transferring, setTransferring] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(null);
 
@@ -33,13 +38,15 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
   }, [load]);
 
   useEffect(() => {
-    document.title = 'FlowSketch';
+    document.title = IS_ADMIN ? 'All drawings · FlowSketch Admin' : 'FlowSketch';
   }, []);
 
   const filtered = useMemo(() => {
     if (!drawings) return [];
     const q = query.trim().toLowerCase();
-    return q ? drawings.filter((d) => d.name.toLowerCase().includes(q)) : drawings;
+    return q
+      ? drawings.filter((d) => d.name.toLowerCase().includes(q) || (d.ownerEmail ?? '').toLowerCase().includes(q))
+      : drawings;
   }, [drawings, query]);
 
   const create = async () => {
@@ -75,6 +82,20 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
     }
   };
 
+  const transfer = async (ownerId) => {
+    setBusy(true);
+    try {
+      await drawingsApi.transfer(transferring.id, ownerId);
+      setTransferring(null);
+      await load();
+    } catch (e) {
+      setActionError(e.message);
+      setTransferring(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const remove = async () => {
     setBusy(true);
     try {
@@ -96,16 +117,22 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
           <div className="flex items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-7 w-7" />
             <h1 className="text-[17px] font-semibold tracking-tight text-ink">FlowSketch</h1>
+            {IS_ADMIN ? <AdminBadge /> : null}
           </div>
+          {IS_ADMIN ? (
+            <a href="#/users" className="btn btn-ghost">
+              Users
+            </a>
+          ) : null}
           <div className="relative ml-auto w-full max-w-xs sm:w-72">
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" />
             <input
               type="search"
               className="input pl-8"
-              placeholder="Search drawings"
+              placeholder={IS_ADMIN ? 'Search drawings or owners' : 'Search drawings'}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Search drawings by name"
+              aria-label={IS_ADMIN ? 'Search drawings by name or owner' : 'Search drawings by name'}
             />
           </div>
           <button type="button" className="btn btn-ghost btn-icon" onClick={onToggleTheme} title="Toggle theme" aria-label="Toggle theme">
@@ -114,6 +141,7 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
           <button type="button" className="btn btn-primary" onClick={create} disabled={creating}>
             <Icon name="plus" /> New drawing
           </button>
+          {account?.email ? <AccountMenu email={account.email} onSignOut={onSignOut} /> : null}
         </div>
       </header>
 
@@ -158,6 +186,7 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
                 onRename={(d) => setRenaming(d)}
                 onDuplicate={duplicate}
                 onDelete={(d) => setDeleting(d)}
+                onChangeOwner={IS_ADMIN ? (d) => setTransferring(d) : undefined}
               />
             )}
           </>
@@ -173,6 +202,9 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
           onSubmit={rename}
           onCancel={() => setRenaming(null)}
         />
+      ) : null}
+      {transferring ? (
+        <OwnerDialog drawing={transferring} busy={busy} onSubmit={transfer} onCancel={() => setTransferring(null)} />
       ) : null}
       {deleting ? (
         <ConfirmDialog
@@ -190,5 +222,37 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
         />
       ) : null}
     </div>
+  );
+}
+
+function AccountMenu({ email, onSignOut }) {
+  return (
+    <Dropdown
+      label="Account"
+      trigger={({ toggle, open, ...rest }) => (
+        <button
+          type="button"
+          className={`grid h-8 w-8 place-items-center rounded-full bg-primary-soft text-sm font-semibold text-primary uppercase ${open ? 'ring-2 ring-primary/40' : ''}`}
+          onClick={toggle}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          title={email}
+          {...rest}
+        >
+          {email[0]}
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <div className="max-w-64 truncate px-3 py-2 text-xs text-muted">Signed in as {email}</div>
+          <div className="my-1 h-px bg-line" />
+          <button type="button" role="menuitem" className="menu-item justify-start gap-2" onClick={() => (close(), onSignOut())}>
+            <Icon name="disconnect" size={15} className="text-muted" />
+            Sign out
+          </button>
+        </>
+      )}
+    </Dropdown>
   );
 }

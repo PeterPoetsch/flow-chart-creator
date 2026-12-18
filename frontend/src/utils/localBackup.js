@@ -45,3 +45,14 @@ export function readBackup(drawingId, serverUpdatedAt) {
     return null;
   }
 }
+
+/** Removes every unsaved-drawing backup (on sign-out, so the next person on this browser sees none). */
+export function clearAllBackups() {
+  try {
+    const store = storage();
+    if (!store) return;
+    for (const key of Object.keys(store)) if (key.startsWith(PREFIX)) store.removeItem(key);
+  } catch {
+    // ignore
+  }
+}

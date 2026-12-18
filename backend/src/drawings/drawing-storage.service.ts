@@ -2,6 +2,7 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException } fr
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { atomicWrite, isNotFound, pathExists } from '../common/fs-utils.js';
 import type { Drawing, DrawingPreview, DrawingSummary } from './interfaces/drawing.interface.js';
 
 export const DATA_DIR = Symbol('DATA_DIR');
@@ -185,6 +186,7 @@ export class DrawingStorageService {
 export function toSummary(drawing: Drawing): DrawingSummary {
   return {
     id: drawing.id,
+    ownerId: drawing.ownerId ?? null,
     name: drawing.name,
     description: drawing.description ?? '',
     createdAt: drawing.createdAt,
@@ -213,34 +215,4 @@ function toPreview(drawing: Drawing): DrawingPreview {
     })),
     edges,
   };
-}
-
-async function atomicWrite(file: string, content: string): Promise<void> {
-  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
-  const handle = await fs.open(tmp, 'w');
-  try {
-    await handle.writeFile(content, 'utf8');
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
-  try {
-    await fs.rename(tmp, file);
-  } catch (err) {
-    await fs.rm(tmp, { force: true });
-    throw err;
-  }
-}
-
-async function pathExists(p: string): Promise<boolean> {
-  try {
-    await fs.access(p);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function isNotFound(err: unknown): boolean {
-  return (err as NodeJS.ErrnoException)?.code === 'ENOENT';
 }

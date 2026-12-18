@@ -13,7 +13,7 @@ export function formatEdited(iso) {
   return `Edited ${dateFormat.format(date)}`;
 }
 
-export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, onDelete }) {
+export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, onDelete, onChangeOwner }) {
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-panel transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop">
       <button
@@ -34,6 +34,11 @@ export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, on
           <p className="mt-0.5 truncate text-xs text-muted">
             {formatEdited(drawing.updatedAt)} · {drawing.nodeCount} {drawing.nodeCount === 1 ? 'node' : 'nodes'}
           </p>
+          {onChangeOwner ? (
+            <p className="mt-0.5 truncate text-xs text-muted" title="Owner">
+              {drawing.ownerEmail ?? (drawing.ownerId ? 'Deleted user' : 'Admin only')}
+            </p>
+          ) : null}
         </button>
         <Dropdown
           label={`Actions for ${drawing.name}`}
@@ -61,6 +66,11 @@ export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, on
               <MenuButton icon="copy" onClick={() => (close(), onDuplicate())}>
                 Duplicate
               </MenuButton>
+              {onChangeOwner ? (
+                <MenuButton icon="open" onClick={() => (close(), onChangeOwner())}>
+                  Change owner…
+                </MenuButton>
+              ) : null}
               <div className="my-1 h-px bg-line" />
               <MenuButton icon="trash" danger onClick={() => (close(), onDelete())}>
                 Delete
