@@ -15,11 +15,11 @@ export function formatEdited(iso) {
 
 export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, onDelete }) {
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-panel transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop">
+    <article className="group relative flex flex-col rounded-xl border border-line bg-surface shadow-panel transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-pop has-[[role=menu]]:z-10">
       <button
         type="button"
         onClick={onOpen}
-        className="relative block aspect-[16/10] w-full bg-canvas focus:outline-none"
+        className="relative block aspect-[16/10] w-full overflow-hidden rounded-t-[11px] bg-canvas focus:outline-none"
         aria-label={`Open ${drawing.name}`}
       >
         <span className="absolute inset-3 block">
@@ -40,7 +40,7 @@ export default function DrawingCard({ drawing, onOpen, onRename, onDuplicate, on
           trigger={({ toggle, open, ...rest }) => (
             <button
               type="button"
-              className={`btn btn-ghost btn-icon -mr-1.5 h-7 ${open ? 'bg-surface-2' : ''}`}
+              className={`btn btn-ghost btn-icon -mr-1.5 h-7 pointer-coarse:h-10 ${open ? 'bg-surface-2' : ''}`}
               onClick={toggle}
               aria-haspopup="menu"
               aria-expanded={open}

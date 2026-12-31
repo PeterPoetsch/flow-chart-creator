@@ -49,9 +49,10 @@ Settings can also be put in a `.env` file in the repository root (see `.env.exam
 ```bash
 npm test               # backend (node:test + supertest) and frontend (Vitest) unit tests
 npm run build && npm run test:smoke   # Playwright smoke test against the production build
+npm run build && npm run test:smoke:mobile   # the same by touch on an emulated iPhone
 ```
 
-The smoke test needs a Playwright Chromium (`npx playwright install chromium`), or set
+The smoke tests need a Playwright Chromium (`npx playwright install chromium`), or set
 `PLAYWRIGHT_CHROMIUM_PATH` to an existing Chromium binary.
 
 ## Using the editor
@@ -68,6 +69,16 @@ The smoke test needs a Playwright Chromium (`npx playwright install chromium`), 
   branches, unconnected or unreachable nodes, End nodes with outgoing arrows, duplicate
   connections. Warnings never block saving.
 - **Export** the whole diagram (not only the visible part) as SVG or 2× PNG on white.
+
+### On phones and tablets
+
+Below 900 px width the sidebars make room for the canvas:
+
+- **Add:** tap a node type in the bottom bar.
+- **Connect:** select a node, tap **Connect** (or **Yes →** / **No →**), then tap the target node.
+- **Edit, duplicate, disconnect, delete:** use the bar that appears when something is selected.
+- **Export and theme** are in the **⋯** menu.
+- A drawing always opens fitted to the small screen; the view saved on desktop is not changed.
 
 | Shortcut                    | Action            |
 | --------------------------- | ----------------- |

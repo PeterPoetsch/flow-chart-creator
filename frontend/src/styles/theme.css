@@ -3,6 +3,15 @@
 /* Dark mode follows the data-theme attribute on <html>, not the media query. */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
+/* Too little room for the sidebars. Keep in sync with COMPACT_QUERY in hooks/useMediaQuery.js. */
+@custom-variant compact {
+  @media (width < 900px), ((height < 500px) and (pointer: coarse)) {
+    @slot;
+  }
+}
+/* Landscape phones. */
+@custom-variant short (@media (height < 500px));
+
 /* Expose the theme variables to Tailwind utilities (bg-surface, text-muted, ...). */
 @theme inline {
   --color-app: var(--bg);
@@ -144,6 +153,8 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
@@ -153,7 +164,7 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-medium text-ink shadow-panel transition-colors select-none hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-surface;
+    @apply inline-flex h-8 pointer-coarse:h-10 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 text-sm font-medium text-ink shadow-panel transition-colors select-none hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-surface;
   }
   .btn-primary {
     @apply border-transparent bg-primary text-primary-ink hover:bg-primary hover:brightness-110;
@@ -165,13 +176,14 @@ body {
     @apply border-transparent bg-transparent shadow-none hover:bg-surface-2;
   }
   .btn-icon {
-    @apply w-8 px-0;
+    @apply w-8 px-0 pointer-coarse:w-10;
   }
   .input {
-    @apply h-8 w-full rounded-md border border-line bg-surface px-2.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25;
+    /* iOS Safari zooms the page when a focused field has text smaller than 16px. */
+    @apply h-8 pointer-coarse:h-10 pointer-coarse:text-base w-full rounded-md border border-line bg-surface px-2.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25;
   }
   .textarea {
-    @apply w-full resize-y rounded-md border border-line bg-surface px-2.5 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25;
+    @apply w-full resize-y pointer-coarse:text-base rounded-md border border-line bg-surface px-2.5 py-2 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25;
   }
   .label {
     @apply mb-1 block text-xs font-medium text-muted;
@@ -183,9 +195,9 @@ body {
     @apply z-50 min-w-44 overflow-hidden rounded-lg border border-line bg-surface p-1 text-sm shadow-pop;
   }
   .menu-item {
-    @apply flex w-full items-center justify-between gap-6 rounded-md px-2.5 py-1.5 text-left text-ink hover:bg-surface-2 disabled:opacity-40 disabled:hover:bg-transparent;
+    @apply flex w-full items-center justify-between gap-6 rounded-md px-2.5 py-1.5 pointer-coarse:py-2.5 text-left text-ink hover:bg-surface-2 disabled:opacity-40 disabled:hover:bg-transparent;
   }
   .kbd {
-    @apply rounded border border-line bg-surface-2 px-1 font-mono text-[10px] text-muted;
+    @apply pointer-coarse:hidden rounded border border-line bg-surface-2 px-1 font-mono text-[10px] text-muted;
   }
 }

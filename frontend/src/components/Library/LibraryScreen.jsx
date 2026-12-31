@@ -92,12 +92,12 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
   return (
     <div className="min-h-full bg-app">
       <header className="sticky top-0 z-10 border-b border-line bg-surface/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3 max-sm:gap-2 max-sm:px-4">
           <div className="flex items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-7 w-7" />
             <h1 className="text-[17px] font-semibold tracking-tight text-ink">FlowSketch</h1>
           </div>
-          <div className="relative ml-auto w-full max-w-xs sm:w-72">
+          <div className="relative ml-auto w-72 max-sm:order-last max-sm:ml-0 max-sm:w-full">
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" />
             <input
               type="search"
@@ -108,7 +108,7 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
               aria-label="Search drawings by name"
             />
           </div>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={onToggleTheme} title="Toggle theme" aria-label="Toggle theme">
+          <button type="button" className="btn btn-ghost btn-icon max-sm:ml-auto" onClick={onToggleTheme} title="Toggle theme" aria-label="Toggle theme">
             <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
           </button>
           <button type="button" className="btn btn-primary" onClick={create} disabled={creating}>
@@ -117,7 +117,7 @@ export default function LibraryScreen({ theme, onToggleTheme }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main className="mx-auto max-w-7xl px-6 py-8 max-sm:px-4 max-sm:py-5">
         {actionError ? (
           <div className="mb-5 flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
             <Icon name="alert" /> {actionError}

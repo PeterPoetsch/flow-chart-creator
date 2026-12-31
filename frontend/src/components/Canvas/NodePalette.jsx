@@ -1,7 +1,7 @@
 import { DATA_TRANSFER_TYPE, NODE_CATALOG } from '../../utils/nodeCatalog.js';
 import { MOD_LABEL } from '../../hooks/useKeyboardShortcuts.js';
 
-function PaletteGlyph({ type }) {
+export function PaletteGlyph({ type }) {
   const common = 'h-7 w-10 shrink-0';
   if (type === 'decision') {
     return (

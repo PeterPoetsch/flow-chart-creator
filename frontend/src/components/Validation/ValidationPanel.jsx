@@ -29,6 +29,7 @@ export default function ValidationPanel({ onFocusElement }) {
   return (
     <Dropdown
       label="Validation"
+      panelClassName="compact:fixed compact:inset-x-2 compact:top-14"
       trigger={({ toggle, open, ...rest }) => (
         <button
           type="button"
@@ -48,7 +49,7 @@ export default function ValidationPanel({ onFocusElement }) {
       )}
     >
       {(close) => (
-        <div className="w-80">
+        <div className="w-80 compact:w-auto">
           <div className="flex items-center justify-between px-2.5 pt-1.5 pb-2">
             <span className="panel-title">Validation</span>
             <span className="text-[11px] text-muted">Warnings never block saving</span>
@@ -60,7 +61,7 @@ export default function ValidationPanel({ onFocusElement }) {
               <Icon name="check" className="text-success" /> No issues found.
             </p>
           ) : (
-            <ul className="max-h-80 overflow-y-auto">
+            <ul className="max-h-[min(20rem,60dvh)] overflow-y-auto">
               {warnings.map((w) => (
                 <li key={w.id}>
                   <button
