@@ -1,6 +1,8 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
 import { existsSync } from 'node:fs';
+import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 import { basicAuth, type BasicAuthOptions } from './common/basic-auth.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
@@ -29,6 +31,8 @@ export function configureApp(app: INestApplication, options: SetupOptions = {}):
     }
     next();
   });
+  // The app bundle and large drawings shrink to about a third, which matters on mobile data.
+  express.use(compression());
   if (options.basicAuth) express.use(basicAuth(options.basicAuth));
 
   express.setGlobalPrefix('api');
@@ -45,6 +49,14 @@ export function configureApp(app: INestApplication, options: SetupOptions = {}):
     express.enableCors({ origin: options.corsOrigin });
   }
   if (options.staticDir && existsSync(options.staticDir)) {
-    express.useStaticAssets(options.staticDir, { index: 'index.html' });
+    express.useStaticAssets(options.staticDir, {
+      index: 'index.html',
+      setHeaders: (res, file) => {
+        // Vite puts a content hash in these file names, so they never change.
+        if (path.basename(path.dirname(file)) === 'assets') {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    });
   }
 }

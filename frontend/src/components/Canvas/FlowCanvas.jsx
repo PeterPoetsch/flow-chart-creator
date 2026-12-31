@@ -1,15 +1,16 @@
 import { Background, BackgroundVariant, ConnectionLineType, MiniMap, ReactFlow, useReactFlow } from '@xyflow/react';
 import { useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { useIsTouch } from '../../hooks/useMediaQuery.js';
 import { useEditorStore } from '../../store/editorStore.js';
-import { DATA_TRANSFER_TYPE, NODE_SIZE, NODE_TYPE_INFO } from '../../utils/nodeCatalog.js';
+import { COMPACT_FIT_VIEW, DATA_TRANSFER_TYPE, NODE_SIZE, NODE_TYPE_INFO } from '../../utils/nodeCatalog.js';
 import { edgeTypes } from '../Edges/FlowEdge.jsx';
 import { nodeTypes } from '../Nodes/index.js';
 import CanvasControls from './CanvasControls.jsx';
 import ContextMenu from './ContextMenu.jsx';
 
 const SNAP_GRID = [10, 10];
-const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1.25 };
+const FIT_VIEW_OPTIONS = { padding: '8%', maxZoom: 1.25 };
 
 const selector = (s) => ({
   nodes: s.nodes,
@@ -29,7 +30,7 @@ function minimapColor(node) {
   return `var(--accent-${accent})`;
 }
 
-export default function FlowCanvas({ theme, canvasRef, initialViewport, fitOnLoad }) {
+export default function FlowCanvas({ theme, canvasRef, initialViewport, fitOnLoad, compact, editing, onNodeTap, onPaneTap }) {
   const {
     nodes,
     edges,
@@ -43,6 +44,7 @@ export default function FlowCanvas({ theme, canvasRef, initialViewport, fitOnLoa
     addNode,
   } = useEditorStore(useShallow(selector));
   const { screenToFlowPosition } = useReactFlow();
+  const touch = useIsTouch();
   const [menu, setMenu] = useState(null);
 
   const onDragOver = useCallback((event) => {
@@ -114,7 +116,9 @@ export default function FlowCanvas({ theme, canvasRef, initialViewport, fitOnLoa
         onSelectionDragStop={onNodeDragStop}
         onConnect={connect}
         isValidConnection={isValidConnection}
-        onMoveEnd={(_, viewport) => setViewport(viewport)}
+        // The view saved with the drawing is the desktop one. A phone always fits on open instead.
+        onMoveEnd={compact ? undefined : (_, viewport) => setViewport(viewport)}
+        onNodeClick={onNodeTap}
         onNodeContextMenu={onNodeContextMenu}
         onEdgeContextMenu={onEdgeContextMenu}
         onSelectionContextMenu={onSelectionContextMenu}
@@ -122,10 +126,18 @@ export default function FlowCanvas({ theme, canvasRef, initialViewport, fitOnLoa
           e.preventDefault();
           closeMenu();
         }}
-        onPaneClick={closeMenu}
+        onPaneClick={() => {
+          closeMenu();
+          onPaneTap?.();
+        }}
         defaultViewport={initialViewport}
         fitView={fitOnLoad}
-        fitViewOptions={FIT_VIEW_OPTIONS}
+        fitViewOptions={compact ? COMPACT_FIT_VIEW : FIT_VIEW_OPTIONS}
+        // A finger is never perfectly still: without this a tap moves the node or the canvas.
+        nodeDragThreshold={touch ? 8 : 1}
+        paneDragThreshold={touch ? 8 : 1}
+        connectionDragThreshold={touch ? 6 : 1}
+        connectionRadius={touch ? 44 : 20}
         minZoom={0.1}
         maxZoom={3}
         snapToGrid
@@ -137,22 +149,26 @@ export default function FlowCanvas({ theme, canvasRef, initialViewport, fitOnLoa
         proOptions={{ hideAttribution: false }}
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.6} color="var(--canvas-dot)" bgColor="var(--canvas)" />
-        <MiniMap
-          position="bottom-right"
-          pannable
-          zoomable
-          nodeColor={minimapColor}
-          nodeStrokeWidth={0}
-          nodeBorderRadius={6}
-          ariaLabel="Minimap"
-          className="!m-3"
-        />
-        <CanvasControls />
+        {compact ? null : (
+          <MiniMap
+            position="bottom-right"
+            pannable
+            zoomable
+            nodeColor={minimapColor}
+            nodeStrokeWidth={0}
+            nodeBorderRadius={6}
+            ariaLabel="Minimap"
+            className="!m-3"
+          />
+        )}
+        {editing ? null : <CanvasControls compact={compact} />}
         {nodes.length === 0 ? (
           <div className="pointer-events-none absolute inset-0 z-[4] flex items-center justify-center">
             <div className="rounded-xl border border-dashed border-line-strong bg-surface/80 px-6 py-5 text-center backdrop-blur-sm">
               <p className="text-sm font-medium text-ink">Your canvas is empty</p>
-              <p className="mt-1 text-xs text-muted">Drag a node from the left, or click one to add it here.</p>
+              <p className="mt-1 text-xs text-muted">
+                {compact ? 'Tap a node below to add it here.' : 'Drag a node from the left, or click one to add it here.'}
+              </p>
             </div>
           </div>
         ) : null}

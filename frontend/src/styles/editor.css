@@ -195,7 +195,24 @@
   filter: drop-shadow(0 4px 8px rgb(16 24 40 / 0.18));
 }
 
-/* Handles */
+/* Long-pressing a node must not start text selection or the iOS callout. */
+.flow-canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Handles: on touch screens, an invisible ring makes the small dot easier to hit. */
+@media (pointer: coarse) {
+  .fs-handle.react-flow__handle::after {
+    content: '';
+    position: absolute;
+    inset: -14px;
+    border-radius: 999px;
+  }
+}
+
+
 .fs-handle.react-flow__handle {
   width: 11px;
   height: 11px;

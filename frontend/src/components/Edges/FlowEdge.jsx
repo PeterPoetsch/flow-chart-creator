@@ -1,5 +1,6 @@
 import { BaseEdge, EdgeLabelRenderer, Position, getSmoothStepPath, getStraightPath } from '@xyflow/react';
 import { memo } from 'react';
+import { useIsTouch } from '../../hooks/useMediaQuery.js';
 import { useEditorStore } from '../../store/editorStore.js';
 
 /** Half the handle size: how far an edge end sits outside the node border. */
@@ -43,12 +44,13 @@ function FlowEdge({
       ? getStraightPath({ sourceX, sourceY, targetX, targetY })
       : getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 10, offset: 24 });
 
+  const touch = useIsTouch();
   const selectOnly = useEditorStore((s) => s.selectOnly);
   const variant = sourceHandleId === 'yes' || sourceHandleId === 'no' ? `fs-edge-label--${sourceHandleId}` : '';
 
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} className="fs-edge-path" interactionWidth={18} />
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} className="fs-edge-path" interactionWidth={touch ? 36 : 18} />
       {label ? (
         <EdgeLabelRenderer>
           <div

@@ -43,6 +43,9 @@ export const NODE_SIZE = {
   end: { width: 180, height: 56 },
 };
 
+/** Small screens: use the full width and keep clear of the controls above and the actions below. */
+export const COMPACT_FIT_VIEW = { padding: { x: '16px', top: '68px', bottom: '72px' }, maxZoom: 1 };
+
 export const EDGE_STYLES = [
   { value: 'smoothstep', label: 'Smooth step' },
   { value: 'straight', label: 'Straight' },

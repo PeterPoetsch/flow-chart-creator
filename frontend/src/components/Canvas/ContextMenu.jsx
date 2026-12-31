@@ -26,12 +26,12 @@ export default function ContextMenu({ menu, onClose, onDuplicate, onDelete, onDi
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
-    window.addEventListener('mousedown', onDown);
+    window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('keydown', onKey);
     window.addEventListener('blur', onClose);
     window.addEventListener('wheel', onClose, { passive: true });
     return () => {
-      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', onClose);
       window.removeEventListener('wheel', onClose);

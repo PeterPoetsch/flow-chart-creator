@@ -4,50 +4,61 @@ import Icon from '../common/Icon.jsx';
 import EdgeInspector from './EdgeInspector.jsx';
 import NodeInspector from './NodeInspector.jsx';
 
+function useSelection() {
+  const nodes = useEditorStore(useShallow((s) => s.nodes.filter((n) => n.selected)));
+  const edges = useEditorStore(useShallow((s) => s.edges.filter((e) => e.selected)));
+  return { nodes, edges };
+}
+
+export function useInspectorTitle() {
+  const { nodes, edges } = useSelection();
+  if (nodes.length + edges.length === 0) return 'Inspector';
+  if (nodes.length + edges.length > 1) return 'Selection';
+  return nodes.length === 1 ? 'Node' : 'Connection';
+}
+
+/** Desktop sidebar. Small screens show the same body in a bottom sheet. */
 export default function Inspector() {
-  const selectedNodes = useEditorStore(useShallow((s) => s.nodes.filter((n) => n.selected)));
-  const selectedEdges = useEditorStore(useShallow((s) => s.edges.filter((e) => e.selected)));
-  const deleteSelection = useEditorStore((s) => s.deleteSelection);
-  const duplicateSelection = useEditorStore((s) => s.duplicateSelection);
-  const total = selectedNodes.length + selectedEdges.length;
-
-  let title = 'Inspector';
-  let body;
-  if (total === 0) {
-    body = <EmptyState />;
-  } else if (selectedNodes.length === 1 && selectedEdges.length === 0) {
-    title = 'Node';
-    body = <NodeInspector key={selectedNodes[0].id} node={selectedNodes[0]} />;
-  } else if (selectedEdges.length === 1 && selectedNodes.length === 0) {
-    title = 'Connection';
-    body = <EdgeInspector key={selectedEdges[0].id} edge={selectedEdges[0]} />;
-  } else {
-    title = 'Selection';
-    body = (
-      <div className="flex flex-col gap-3 p-4 text-sm text-ink">
-        <p>
-          {selectedNodes.length} {selectedNodes.length === 1 ? 'node' : 'nodes'} and {selectedEdges.length}{' '}
-          {selectedEdges.length === 1 ? 'connection' : 'connections'} selected.
-        </p>
-        {selectedNodes.length > 0 ? (
-          <button type="button" className="btn" onClick={() => duplicateSelection()}>
-            <Icon name="copy" /> Duplicate
-          </button>
-        ) : null}
-        <button type="button" className="btn text-danger hover:bg-danger-soft" onClick={deleteSelection}>
-          <Icon name="trash" /> Delete selection
-        </button>
-      </div>
-    );
-  }
-
+  const title = useInspectorTitle();
   return (
     <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-l border-line bg-surface" aria-label="Inspector">
       <div className="border-b border-line px-4 py-3">
         <h2 className="panel-title">{title}</h2>
       </div>
-      {body}
+      <InspectorBody />
     </aside>
+  );
+}
+
+export function InspectorBody() {
+  const { nodes, edges } = useSelection();
+  const deleteSelection = useEditorStore((s) => s.deleteSelection);
+  const duplicateSelection = useEditorStore((s) => s.duplicateSelection);
+  const total = nodes.length + edges.length;
+
+  if (total === 0) return <EmptyState />;
+  if (total === 1) {
+    return nodes.length === 1 ? (
+      <NodeInspector key={nodes[0].id} node={nodes[0]} />
+    ) : (
+      <EdgeInspector key={edges[0].id} edge={edges[0]} />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 p-4 text-sm text-ink">
+      <p>
+        {nodes.length} {nodes.length === 1 ? 'node' : 'nodes'} and {edges.length}{' '}
+        {edges.length === 1 ? 'connection' : 'connections'} selected.
+      </p>
+      {nodes.length > 0 ? (
+        <button type="button" className="btn" onClick={() => duplicateSelection()}>
+          <Icon name="copy" /> Duplicate
+        </button>
+      ) : null}
+      <button type="button" className="btn text-danger hover:bg-danger-soft" onClick={deleteSelection}>
+        <Icon name="trash" /> Delete selection
+      </button>
+    </div>
   );
 }
 

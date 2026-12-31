@@ -3,16 +3,21 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { drawingsApi } from '../../api/drawings.js';
 import { useAutosave } from '../../hooks/useAutosave.js';
 import { navigate } from '../../hooks/useHashRoute.js';
+import { COMPACT_QUERY, useIsCompact } from '../../hooks/useMediaQuery.js';
 import { useKeyboardShortcuts } from '../../hooks/useKeyboardShortcuts.js';
 import { trackPendingSave } from '../../hooks/pendingSave.js';
 import { useEditorStore } from '../../store/editorStore.js';
 import { exportDiagram } from '../../utils/exportDiagram.js';
+import { resolveConnection } from '../../utils/connectTargets.js';
 import { clearBackup, readBackup } from '../../utils/localBackup.js';
 import { NODE_SIZE } from '../../utils/nodeCatalog.js';
 import FlowCanvas from '../Canvas/FlowCanvas.jsx';
 import NodePalette from '../Canvas/NodePalette.jsx';
 import Icon from '../common/Icon.jsx';
 import Inspector from '../Inspector/Inspector.jsx';
+import InspectorSheet from '../Mobile/InspectorSheet.jsx';
+import MobilePalette from '../Mobile/MobilePalette.jsx';
+import SelectionBar from '../Mobile/SelectionBar.jsx';
 import StatusBar from '../Layout/StatusBar.jsx';
 import TopBar from '../Layout/TopBar.jsx';
 
@@ -78,7 +83,21 @@ export default function EditorScreen({ drawingId, theme, onToggleTheme }) {
 /** A saved viewport at the default position with content elsewhere is better served by fitting. */
 function shouldFitOnLoad(drawing) {
   const v = drawing.viewport;
-  return drawing.nodes.length > 0 && (!v || (v.x === 0 && v.y === 0 && v.zoom === 1));
+  // A view saved on a large screen rarely shows anything useful on a phone.
+  const compact = window.matchMedia(COMPACT_QUERY).matches;
+  return drawing.nodes.length > 0 && (compact || !v || (v.x === 0 && v.y === 0 && v.zoom === 1));
+}
+
+/** Room taken by the floating selection actions at the bottom of a small canvas. */
+const SELECTION_BAR_SPACE = 72;
+/** Distance between the top of the canvas and a node that is being edited in the sheet. */
+const EDIT_TOP_MARGIN = 16;
+
+/** Id of the selected node or edge if exactly one element is selected. */
+function soleSelectedId(s) {
+  const nodes = s.nodes.filter((n) => n.selected);
+  const edges = s.edges.filter((e) => e.selected);
+  return nodes.length + edges.length === 1 ? (nodes[0] ?? edges[0]).id : null;
 }
 
 function nextFrame() {
@@ -87,12 +106,21 @@ function nextFrame() {
 
 function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, backup, drawing }) {
   const { flush, retry } = useAutosave();
-  const { screenToFlowPosition, getNodesBounds, setCenter, getInternalNode } = useReactFlow();
+  const { screenToFlowPosition, getNodesBounds, setCenter, getInternalNode, getZoom, setViewport } = useReactFlow();
   const canvasRef = useRef(null);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState(null);
   const [pendingBackup, setPendingBackup] = useState(backup);
   const name = useEditorStore((s) => s.name);
+  const compact = useIsCompact();
+  /** Touch connect mode: { nodeId, handle, hint } while waiting for a tap on the target node. */
+  const [connectFrom, setConnectFrom] = useState(null);
+  /** Id of the element open in the bottom sheet. It closes by itself when the selection changes. */
+  const [editingId, setEditingId] = useState(null);
+  const selectedId = useEditorStore(soleSelectedId);
+  const connectSourceExists = useEditorStore((s) => !!connectFrom && s.nodes.some((n) => n.id === connectFrom.nodeId));
+  const editing = compact && editingId !== null && editingId === selectedId;
+  const connecting = compact && connectSourceExists;
 
   useKeyboardShortcuts({ enabled: !exporting });
 
@@ -132,9 +160,51 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, bac
           : { x: position.x, y: position.y + 40 };
       }
       useEditorStore.getState().addNode(type, position);
+      setConnectFrom(null);
+      if (!compact) return;
+      // A small canvas fills up quickly: follow the new node when it landed outside the view.
+      const topLeft = screenToFlowPosition({ x: rect.left, y: rect.top });
+      const bottomRight = screenToFlowPosition({ x: rect.right, y: rect.bottom - SELECTION_BAR_SPACE });
+      const visible =
+        position.x >= topLeft.x &&
+        position.y >= topLeft.y &&
+        position.x + size.width <= bottomRight.x &&
+        position.y + size.height <= bottomRight.y;
+      if (!visible) {
+        setCenter(position.x + size.width / 2, position.y + size.height / 2, { zoom: getZoom(), duration: 200 });
+      }
     },
-    [screenToFlowPosition],
+    [screenToFlowPosition, compact, setCenter, getZoom],
   );
+
+  const onNodeTap = useCallback(
+    (_, node) => {
+      if (!connecting) return;
+      const store = useEditorStore.getState();
+      const { connection, reason } = resolveConnection(connectFrom, node, store.isValidConnection);
+      if (connection) {
+        store.connect(connection);
+        setConnectFrom(null);
+      } else {
+        setConnectFrom({ ...connectFrom, hint: reason });
+      }
+    },
+    [connecting, connectFrom],
+  );
+
+  /** Opens the sheet and moves the node to the part of the canvas that stays visible above it. */
+  const editSelection = useCallback(() => {
+    setEditingId(selectedId);
+    const node = getInternalNode(selectedId);
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!node || !rect) return;
+    const zoom = Math.min(Math.max(getZoom(), 0.7), 1);
+    const { x, y } = node.internals.positionAbsolute;
+    setViewport(
+      { x: rect.width / 2 - (x + (node.measured?.width ?? 0) / 2) * zoom, y: EDIT_TOP_MARGIN - y * zoom, zoom },
+      { duration: 200 },
+    );
+  }, [selectedId, getInternalNode, getZoom, setViewport]);
 
   const focusElement = useCallback(
     (warning) => {
@@ -198,7 +268,7 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, bac
   }, [drawing]);
 
   return (
-    <div className="flex h-full flex-col bg-app">
+    <div className="flex h-dvh flex-col overflow-hidden bg-app">
       <TopBar
         onBack={goBack}
         onRetrySave={retry}
@@ -206,16 +276,30 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, bac
         onFocusElement={focusElement}
         theme={theme}
         onToggleTheme={onToggleTheme}
+        compact={compact}
       />
       <div className="flex min-h-0 flex-1">
-        <NodePalette onAdd={addNodeAtCenter} />
+        {compact ? null : <NodePalette onAdd={addNodeAtCenter} />}
         <main className={`relative min-w-0 flex-1 ${exporting ? 'theme-light is-exporting' : ''}`}>
           <FlowCanvas
             theme={exporting ? 'light' : theme}
             canvasRef={canvasRef}
             initialViewport={initialViewport}
             fitOnLoad={fitOnLoad}
+            compact={compact}
+            editing={editing}
+            onNodeTap={onNodeTap}
+            onPaneTap={() => setConnectFrom(null)}
           />
+          {compact && !editing ? (
+            <SelectionBar
+              connecting={connecting}
+              connectHint={connectFrom?.hint}
+              onConnect={setConnectFrom}
+              onCancelConnect={() => setConnectFrom(null)}
+              onEdit={editSelection}
+            />
+          ) : null}
           {exporting ? (
             <div className="export-overlay" data-theme={theme}>
               <span className="flex items-center gap-2 text-sm text-muted">
@@ -226,7 +310,7 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, bac
           {pendingBackup ? (
             <div
               role="alert"
-              className="absolute top-3 left-1/2 z-10 flex w-max max-w-[92%] -translate-x-1/2 items-center gap-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-ink shadow-pop"
+              className="absolute top-3 left-1/2 z-10 flex w-max max-w-[92%] -translate-x-1/2 items-center compact:flex-wrap gap-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-ink shadow-pop"
             >
               <Icon name="warning" className="text-warning" />
               <span className="min-w-0">
@@ -249,9 +333,10 @@ function EditorWorkspace({ theme, onToggleTheme, initialViewport, fitOnLoad, bac
             </div>
           ) : null}
         </main>
-        <Inspector />
+        {compact ? null : <Inspector />}
       </div>
-      <StatusBar onRetrySave={retry} />
+      {compact ? <MobilePalette onAdd={addNodeAtCenter} /> : <StatusBar onRetrySave={retry} />}
+      {editing ? <InspectorSheet onClose={() => setEditingId(null)} /> : null}
     </div>
   );
 }
